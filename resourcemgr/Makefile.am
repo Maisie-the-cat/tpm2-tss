@@ -30,9 +30,6 @@ RESOURCEMGR_SRC = resourcemgr.c resourcemgr.h
 TPMSOCKETS_SRC = ../tcti/tpmsockets/tpmsockets.cpp \
     ../tcti/tpmsockets/tpmsockets.h
 LOCALTPM_SRC = ../tcti/localtpm/localtpm.c ../tcti/localtpm/localtpm.h
-COMMON_SRC = ../common/debug.c ../common/debug.h \
-    ../common/platformcommand.c ../common/platformcommand.h \
-    ../common/syscontext.c ../common/syscontext.h
 SYSAPI_INC = \
     ../sysapi/include/tss2_tpm2_types.h \
     ../sysapi/include/tss2_sys_api_part3.h \
@@ -56,12 +53,15 @@ AM_CFLAGS = $(INCLUDE_DIRS)
 AM_CXXFLAGS = $(INCLUDE_DIRS)
 
 LIBTPM = ../sysapi/libtpm.a
+LIBCMN = ../common/libcommon.a
 LIBS = -lpthread
 
+$(LIBCMN):
+	$(MAKE) -C ../common
 $(LIBTPM):
 	$(MAKE) -C ../sysapi
 
 bin_PROGRAMS = resourcemgr
-resourcemgr_LDADD = $(LIBTPM)
+resourcemgr_LDADD = $(LIBCMN) $(LIBTPM)
 resourcemgr_SOURCES = $(RESOURCEMGR_SRC) $(TPMSOCKETS_SRC) $(LOCALTPM_SRC) \
      $(COMMON_SRC) $(SYSAPI_INC)

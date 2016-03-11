@@ -33,10 +33,12 @@ extern "C" {
 #endif
 
 #include <tss2/tpm20.h>
-#include <tcti/magic.h>
+#include <tcti/common.h>
 
 typedef struct {
     const char *device_path;
+    TCTI_LOG_CALLBACK logCallback;
+    void *logData;
 } TCTI_DEVICE_CONF;
 
 TSS2_RC InitDeviceTcti (

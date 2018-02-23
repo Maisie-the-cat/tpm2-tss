@@ -1,5 +1,5 @@
 /*******************************************************************************
- * Copyright 2017, Fraunhofer SIT sponsored by Infineon Technologies AG
+ * Copyright 2017-2018, Fraunhofer SIT sponsored by Infineon Technologies AG
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -41,14 +41,9 @@
 #include "esys_types.h"
 #include "esys_iutil.h"
 
-#define checkerror(rc,msg,label) \
-	if (rc != TSS2_RC_SUCCESS) { \
-		LOG_ERROR("Error %s (%x) in Line %i: \n", msg, __LINE__, rc); \
-		goto label; }
-
 /*
- * This test is inteded to test parameter encytption/decryption, session managment,
- * hmac computatin, and session key generation.
+ * This test is intended to test parameter encryption/decryption, session management,
+ * hmac computation, and session key generation.
  * We start by creating a primary key (Esys_CreatePrimary).
  * The primary key will be used as tpmKey for Esys_StartAuthSession. Parameter
  * encryption and decryption will be activated for the session.
@@ -60,29 +55,26 @@
 int
 test_invoke_esapi(ESYS_CONTEXT * esys_context)
 {
-
     uint32_t r = 0;
 
-    /* Start of actual content */
-
-   TPM2B_AUTH authValuePrimary = {
+    TPM2B_AUTH authValuePrimary = {
         .size = 5,
         .buffer = {1, 2, 3, 4, 5}
     };
 
-   TPM2B_SENSITIVE_CREATE inSensitivePrimary = {
-       .size = 4,
-       .sensitive = {
-           .userAuth = {
-                .size = 0,
-                .buffer = {0 },
-            },
-           .data = {
-                .size = 0,
-                .buffer = {0},
-            },
-       },
-   };
+    TPM2B_SENSITIVE_CREATE inSensitivePrimary = {
+        .size = 4,
+        .sensitive = {
+            .userAuth = {
+                 .size = 0,
+                 .buffer = {0 },
+             },
+            .data = {
+                 .size = 0,
+                 .buffer = {0},
+             },
+        },
+    };
 
     inSensitivePrimary.sensitive.userAuth = authValuePrimary;
 
@@ -124,7 +116,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
              },
         },
     };
-    printf("\nECC key will be created.\n");
+    LOG_INFO("\nECC key will be created.");
 #else
     TPM2B_PUBLIC inPublic = {
         .size = 0,
@@ -157,7 +149,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
              },
         },
     };
-    printf("\nRSA key will be created.\n");
+    LOG_INFO("\nRSA key will be created.");
 #endif // TEST_ECC
 
     TPM2B_DATA outsideInfo = {
@@ -175,7 +167,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
     };
 
     r = Esys_TR_SetAuth(esys_context, ESYS_TR_RH_OWNER, &authValue);
-    checkerror(r, "Error: TR_SetAuth", error);
+    goto_if_error(r, "Error: TR_SetAuth", error);
 
     ESYS_TR primaryHandle_handle;
     RSRC_NODE_T *primaryHandle_node;
@@ -189,17 +181,17 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                            &outsideInfo, &creationPCR, &primaryHandle_handle,
                            &outPublic, &creationData, &creationHash,
                            &creationTicket);
-    checkerror(r, "Error esys create primary", error);
+    goto_if_error(r, "Error esys create primary", error);
 
     r = esys_GetResourceObject(esys_context, primaryHandle_handle,
                                &primaryHandle_node);
-    checkerror(r, "Error Esys GetResourceObject", error);
+    goto_if_error(r, "Error Esys GetResourceObject", error);
 
-    printf("Created Primary with handle 0x%08x...\n",
-           primaryHandle_node->rsrc.handle);
+    LOG_INFO("Created Primary with handle 0x%08x...",
+             primaryHandle_node->rsrc.handle);
 
     r = Esys_TR_SetAuth(esys_context, primaryHandle_handle, &authValuePrimary);
-    checkerror(r, "Error: TR_SetAuth", error);
+    goto_if_error(r, "Error: TR_SetAuth", error);
 
     ESYS_TR session;
     TPMT_SYM_DEF symmetric = {.algorithm = TPM2_ALG_AES,
@@ -222,10 +214,10 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                               sessionType, &symmetric, authHash, &session,
                               &nonceTpm);
 
-    checkerror(r, "Error Esys_StartAuthSessiony", error);
+    goto_if_error(r, "Error Esys_StartAuthSessiony", error);
     r = Esys_TRSess_SetAttributes(esys_context, session, sessionAttributes,
                                   0xff);
-    checkerror(r, "Error Esys_TRSess_SetAttributes", error);
+    goto_if_error(r, "Error Esys_TRSess_SetAttributes", error);
 
     TPM2B_AUTH authKey2 = {
         .size = 6,
@@ -324,9 +316,9 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                     &outPrivate2,
                     &outPublic2,
                     &creationData2, &creationHash2, &creationTicket2);
-    checkerror(r, "Error esys create ", error);
+    goto_if_error(r, "Error esys create ", error);
 
-    fprintf(stderr, "\nSecond key created.\n");
+    LOG_INFO("\nSecond key created.");
 
     ESYS_TR loadedKeyHandle;
 
@@ -335,12 +327,12 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                   session,
                   ESYS_TR_NONE,
                   ESYS_TR_NONE, outPrivate2, outPublic2, &loadedKeyHandle);
-    checkerror(r, "Error esys load ", error);
+    goto_if_error(r, "Error esys load ", error);
 
-    fprintf(stderr, "\nSecond Key loaded.\n");
+    LOG_INFO("\nSecond Key loaded.");
 
     r = Esys_TR_SetAuth(esys_context, loadedKeyHandle, &authKey2);
-    checkerror(r, "Error esys TR_SetAuth ", error);
+    goto_if_error(r, "Error esys TR_SetAuth ", error);
 
     r = Esys_Create(esys_context,
                     loadedKeyHandle,
@@ -352,9 +344,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                     &outPrivate2,
                     &outPublic2,
                     &creationData2, &creationHash2, &creationTicket2);
-    checkerror(r, "Error esys second create ", error);
-
-    /* End of actual content */
+    goto_if_error(r, "Error esys second create ", error);
 
     return 0;
 

@@ -43,19 +43,16 @@
 #include "esys_types.h"
 #include "esys_iutil.h"
 
-#define checkerror(rc,msg,label) \
-	if (rc != TSS2_RC_SUCCESS) { \
-		LOG_ERROR("Error %s (%x) in Line %i: \n", msg, __LINE__, rc); \
-		goto label; }
+/*
+ * This test is intended to test Esys_CreatePrimary with hmac verification.
+ * The test can be executed wiht RSA or ECC keys. ECC will bei used if
+ * ECC is defined.
+ */
 
 int
 test_invoke_esapi(ESYS_CONTEXT * esys_context)
 {
-
     uint32_t r;
-
-    /* Start of actual content */
-
     ESYS_TR session;
     TPMT_SYM_DEF symmetric = {.algorithm = TPM2_ALG_AES,.keyBits = {.aes =
                                                                     128},.mode =
@@ -76,7 +73,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                               TPM2_SE_HMAC, &symmetric, TPM2_ALG_SHA1, &session,
                               &nonceTpm);
 
-    checkerror(r, "Error: During initialization of session", error);
+    goto_if_error(r, "Error: During initialization of session", error);
 
     TPM2B_SENSITIVE_CREATE inSensitive = {
         .size = 4,
@@ -131,7 +128,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
             ,
         }
     };
-    printf("\nECC key will be created.\n");
+    LOG_INFO("\nECC key will be created.");
     TPM2B_PUBLIC inPublic = inPublicECC;
 
 #else
@@ -169,7 +166,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
              }
         }
     };
-    printf("\nRSA key will be created.\n");
+    LOG_INFO("\nRSA key will be created.");
     TPM2B_PUBLIC inPublic = inPublicRSA;
 #endif
 
@@ -189,7 +186,7 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
     };
 
     r = Esys_TR_SetAuth(esys_context, ESYS_TR_RH_OWNER, &authValue);
-    checkerror(r, "Error: TR_SetAuth", error);
+    goto_if_error(r, "Error: TR_SetAuth", error);
 
     ESYS_TR objectHandle_handle;
     RSRC_NODE_T *objectHandle_node;
@@ -203,23 +200,21 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                            &outsideInfo, &creationPCR, &objectHandle_handle,
                            &outPublic, &creationData, &creationHash,
                            &creationTicket);
-    checkerror(r, "Error esapi create primary", error);
+    goto_if_error(r, "Error esapi create primary", error);
 
     r = esys_GetResourceObject(esys_context, objectHandle_handle,
                                &objectHandle_node);
-    checkerror(r, "Error Esys GetResourceObject", error);
-    printf("Created Primary with handle 0x%08x...\n",
-           objectHandle_node->rsrc.handle);
+    goto_if_error(r, "Error Esys GetResourceObject", error);
+    LOG_INFO("Created Primary with handle 0x%08x...",
+             objectHandle_node->rsrc.handle);
     r = Tss2_Sys_FlushContext(esys_context->sys,
                               objectHandle_node->rsrc.handle);
-    checkerror(r, "Error during FlushContext", error);
+    goto_if_error(r, "Error during FlushContext", error);
 
-    /* End of actual content */
-
-    printf("Done with handle 0x%08x...\n", objectHandle_node->rsrc.handle);
+    LOG_INFO("Done with handle 0x%08x...", objectHandle_node->rsrc.handle);
     return 0;
 
  error:
-    fprintf(stderr, "\nError Code: %x\n", r);
+    LOG_ERROR("\nError Code: %x\n", r);
     return 1;
 }

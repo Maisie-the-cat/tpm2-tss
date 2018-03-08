@@ -40,11 +40,7 @@
 #include <esapi/tss2_esys.h>
 #include "esys_types.h"
 #include "esys_iutil.h"
-
-#define goto_error_if_not_failed(rc,msg,label)                          \
-	if (rc == TSS2_RC_SUCCESS) {                                        \
-		LOG_ERROR("Error %s (%x) in Line %i: \n", msg, __LINE__, rc);   \
-		goto label; }
+#include "test-esapi.h"
 
 /*
  * This test is intended to test password authentication.

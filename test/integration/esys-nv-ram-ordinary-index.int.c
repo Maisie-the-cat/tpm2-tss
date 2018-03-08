@@ -40,11 +40,15 @@
 #include <esapi/tss2_esys.h>
 #include "esys_types.h"
 #include "esys_iutil.h"
+#include "test-esapi.h"
 
 /*
- * This test is intended to test the ESAPI nv define space, nv write, and
- * nv read command. The names stored in the ESAPI resource are compared
+ * This test is intended to test the ESAPI commands  nv define space, nv write,
+ * nv read command, nv lock write and nv lock read, and nv undefine.
+ * The names stored in the ESAPI resource are compared
  * with the names delivered from the TPM by the command ReadPublic.
+ * only one of the tests NV_ReadLock and NV_WriteLock can be activated
+ * by the defines TEST_READ_LOCK and TEST_WRITE_LOCK (-D option)
  */
 
 int
@@ -82,144 +86,250 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
                                 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}};
 
     TPM2B_NV_PUBLIC publicInfo = {
-            .size = 0,
-            .nvPublic = {
-                .nvIndex =TPM2_NV_INDEX_FIRST,
-                .nameAlg = TPM2_ALG_SHA1,
-                .attributes = (
-                    TPMA_NV_OWNERWRITE |
-                    TPMA_NV_AUTHWRITE |
-                    TPMA_NV_WRITE_STCLEAR |
-                    TPMA_NV_AUTHREAD |
-                    TPMA_NV_OWNERREAD
-                 ),
-                .authPolicy = {
-                         .size = 0,
-                         .buffer = {},
-                     },
-                .dataSize = 32,
-            }
-        };
+        .size = 0,
+        .nvPublic = {
+            .nvIndex =TPM2_NV_INDEX_FIRST,
+            .nameAlg = TPM2_ALG_SHA1,
+            .attributes = (
+                TPMA_NV_OWNERWRITE |
+                TPMA_NV_AUTHWRITE |
+                TPMA_NV_WRITE_STCLEAR |
+                TPMA_NV_READ_STCLEAR |
+                TPMA_NV_AUTHREAD |
+                TPMA_NV_OWNERREAD
+                ),
+            .authPolicy = {
+                 .size = 0,
+                 .buffer = {},
+             },
+            .dataSize = 32,
+        }
+    };
 
-    r = Esys_NV_DefineSpace (
-        esys_context,
-        ESYS_TR_RH_OWNER,
+    r = Esys_NV_DefineSpace(esys_context,
+                            ESYS_TR_RH_OWNER,
 #ifdef TEST_SESSION
-        session,
+                            session,
 #else
-        ESYS_TR_PASSWORD,
+                            ESYS_TR_PASSWORD,
 #endif
-        ESYS_TR_NONE,
-        ESYS_TR_NONE,
-        &auth,
-        &publicInfo,
-        &nvHandle_handle);
+                            ESYS_TR_NONE,
+                            ESYS_TR_NONE,
+                            &auth,
+                            &publicInfo,
+                            &nvHandle_handle);
 
     goto_if_error(r, "Error esys define nv space", error);
 
-   UINT16 offset = 0;
-   TPM2B_MAX_NV_BUFFER nv_test_data = { .size = 20,
-                                        .buffer={0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
-                                                 1, 2, 3, 4, 5, 6, 7, 8, 9}};
+    UINT16 offset = 0;
+    TPM2B_MAX_NV_BUFFER nv_test_data = { .size = 20,
+                                         .buffer={0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0,
+                                                  1, 2, 3, 4, 5, 6, 7, 8, 9}};
 
-   TPM2B_NV_PUBLIC *nvPublic;
-   TPM2B_NAME *nvName;
+    TPM2B_NV_PUBLIC *nvPublic;
+    TPM2B_NAME *nvName;
 
-   r = Esys_NV_ReadPublic(
-       esys_context,
-       nvHandle_handle,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       &nvPublic,
-       &nvName);
-   goto_if_error(r, "Error: nv read public", error);
+    r = Esys_NV_ReadPublic(esys_context,
+                           nvHandle_handle,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           &nvPublic,
+                           &nvName);
+    goto_if_error(r, "Error: nv read public", error);
 
-   RSRC_NODE_T *nvHandleNode;
+    RSRC_NODE_T *nvHandleNode;
 
-   r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
-   goto_if_error(r, "Error: nv get resource object", error);
+    r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
+    goto_if_error(r, "Error: nv get resource object", error);
 
-   if (nvName->size != nvHandleNode->rsrc.name.size ||
-       memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
-       LOG_ERROR("Error: define space name not equalt");
-       goto error;
-   }
-   r = Esys_NV_Write (
-       esys_context,
-       nvHandle_handle,
-       nvHandle_handle,
+    if (nvName->size != nvHandleNode->rsrc.name.size ||
+        memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
+        LOG_ERROR("Error: define space name not equalt");
+        goto error;
+    }
+    r = Esys_NV_Write(esys_context,
+                      nvHandle_handle,
+                      nvHandle_handle,
 #ifdef TEST_SESSION
-       session,
+                      session,
 #else
-       ESYS_TR_PASSWORD,
+                      ESYS_TR_PASSWORD,
 #endif
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       &nv_test_data,
-       offset);
+                      ESYS_TR_NONE,
+                      ESYS_TR_NONE,
+                      &nv_test_data,
+                      offset);
 
-   goto_if_error(r, "Error esys nv write", error);
+    goto_if_error(r, "Error esys nv write", error);
 
-   r = Esys_NV_ReadPublic(
-       esys_context,
-       nvHandle_handle,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       &nvPublic,
-       &nvName);
-   goto_if_error(r, "Error: nv read public", error);
+    r = Esys_NV_ReadPublic(esys_context,
+                           nvHandle_handle,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           &nvPublic,
+                           &nvName);
+    goto_if_error(r, "Error: nv read public", error);
 
-   r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
-   goto_if_error(r, "Error: nv get resource object", error);
+    r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
+    goto_if_error(r, "Error: nv get resource object", error);
 
-   if (nvName->size != nvHandleNode->rsrc.name.size ||
-       memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
-       LOG_ERROR("Error: nv write name not equal");
-       goto error;
-   }
+    if (nvName->size != nvHandleNode->rsrc.name.size ||
+        memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
+        LOG_ERROR("Error: nv write name not equal");
+        goto error;
+    }
 
-   TPM2B_MAX_NV_BUFFER *nv_test_data2;
+    TPM2B_MAX_NV_BUFFER *nv_test_data2;
 
-r = Esys_NV_Read(
-    esys_context,
-    nvHandle_handle,
-    nvHandle_handle,
+    r = Esys_NV_Read(esys_context,
+                     nvHandle_handle,
+                     nvHandle_handle,
 #ifdef TEST_SESSION
-    session,
+                     session,
 #else
-    ESYS_TR_PASSWORD,
+                     ESYS_TR_PASSWORD,
 #endif
-    ESYS_TR_NONE,
-    ESYS_TR_NONE,
-    0,
-    0,
-    &nv_test_data2);
+                     ESYS_TR_NONE,
+                     ESYS_TR_NONE,
+                     20,
+                     0,
+                     &nv_test_data2);
 
-   goto_if_error(r, "Error esys nv read", error);
+    goto_if_error(r, "Error esys nv read", error);
 
-   r = Esys_NV_ReadPublic(
-       esys_context,
-       nvHandle_handle,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       ESYS_TR_NONE,
-       &nvPublic,
-       &nvName);
-   goto_if_error(r, "Error: nv read public", error);
+    r = Esys_NV_ReadPublic(esys_context,
+                           nvHandle_handle,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           &nvPublic,
+                           &nvName);
+    goto_if_error(r, "Error: nv read public", error);
 
-   r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
-   goto_if_error(r, "Error: nv get resource object", error);
+    r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
+    goto_if_error(r, "Error: nv get resource object", error);
 
-   if (nvName->size != nvHandleNode->rsrc.name.size ||
-       memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
-       LOG_ERROR("Error: nv read name not equal");
-       goto error;
-   }
+    if (nvName->size != nvHandleNode->rsrc.name.size ||
+        memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
+        LOG_ERROR("Error: nv read name not equal");
+        goto error;
+    }
 
-   return 0;
+#ifdef TEST_READ_LOCK
+    r = Esys_NV_ReadLock(esys_context,
+                         nvHandle_handle,
+                         nvHandle_handle,
+#ifdef TEST_SESSION
+                         session,
+#else
+                         ESYS_TR_PASSWORD,
+#endif
+                         ESYS_TR_NONE,
+                         ESYS_TR_NONE
+                         );
+    goto_if_error(r, "Error: NV_ReadLock", error);
+
+    r = Esys_NV_ReadPublic(esys_context,
+                           nvHandle_handle,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           &nvPublic,
+                           &nvName);
+    goto_if_error(r, "Error: nv read public", error);
+
+    r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
+    goto_if_error(r, "Error: nv get resource object", error);
+
+    if (nvName->size != nvHandleNode->rsrc.name.size ||
+        memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
+        LOG_ERROR("Error: nv read name not equal");
+        goto error;
+    }
+
+    r = Esys_NV_Read(esys_context,
+                     nvHandle_handle,
+                     nvHandle_handle,
+#ifdef TEST_SESSION
+                     session,
+#else
+                     ESYS_TR_PASSWORD,
+#endif
+                     ESYS_TR_NONE,
+                     ESYS_TR_NONE,
+                     20,
+                     0,
+                     &nv_test_data2);
+
+    goto_error_if_not_failed(r, "Error esys nv write successful in write lock state", error);
+#else /* TEST_READ_LOCK */
+#ifdef TEST_WRITE_LOCK
+    r = Esys_NV_WriteLock(esys_context,
+                          nvHandle_handle,
+                          nvHandle_handle,
+#ifdef TEST_SESSION
+                          session,
+#else
+                          ESYS_TR_PASSWORD,
+#endif
+                          ESYS_TR_NONE,
+                          ESYS_TR_NONE
+                          );
+    goto_if_error(r, "Error: NV_WriteLock", error);
+
+    r = Esys_NV_ReadPublic(esys_context,
+                           nvHandle_handle,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           ESYS_TR_NONE,
+                           &nvPublic,
+                           &nvName);
+
+    r = esys_GetResourceObject(esys_context, nvHandle_handle, &nvHandleNode);
+    goto_if_error(r, "Error: nv get resource object", error);
+
+    if (nvName->size != nvHandleNode->rsrc.name.size ||
+        memcmp(&nvName->name, &nvHandleNode->rsrc.name.name, nvName->size) != 0) {
+        LOG_ERROR("Error: nv read name not equal");
+        goto error;
+    }
+    r = Esys_NV_Write(esys_context,
+                      nvHandle_handle,
+                      nvHandle_handle,
+#ifdef TEST_SESSION
+                      session,
+#else
+                      ESYS_TR_PASSWORD,
+#endif
+                      ESYS_TR_NONE,
+                      ESYS_TR_NONE,
+                      &nv_test_data,
+                      offset);
+    goto_error_if_not_failed(r, "Error esys nv write successful in write lock state", error);
+#endif /* TEST_WRITE_LOCK */
+#endif /* TEST_READ_LOCK */
+
+    r = Esys_NV_UndefineSpace(esys_context,
+                              ESYS_TR_RH_OWNER,
+                              nvHandle_handle,
+#ifdef TEST_SESSION
+                              session,
+#else
+                              ESYS_TR_PASSWORD,
+#endif
+                              ESYS_TR_NONE,
+                              ESYS_TR_NONE
+                              );
+    goto_if_error(r, "Error: NV_UndefineSpace", error);
+
+#ifdef TEST_SESSION
+     r = Esys_FlushContext(esys_context, session);
+     goto_if_error(r, "Error: FlushContext", error);
+#endif
+    return 0;
 
  error:
-   return 1;
+    return 1;
 }

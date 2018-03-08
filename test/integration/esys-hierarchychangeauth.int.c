@@ -156,15 +156,9 @@ test_invoke_esapi(ESYS_CONTEXT * esys_context)
         .count = 0,
     };
 
-    TPM2B_AUTH authValue = {
-        .size = 0,
-        .buffer = {}
-    };
-
     goto_if_error(r, "Error: TR_SetAuth", error);
 
     ESYS_TR primaryHandle_handle;
-    RSRC_NODE_T *primaryHandle_node;
     TPM2B_PUBLIC *outPublic;
     TPM2B_CREATION_DATA *creationData;
     TPM2B_DIGEST *creationHash;

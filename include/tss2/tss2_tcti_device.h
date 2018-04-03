@@ -24,8 +24,8 @@
  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
-#ifndef TCTI_DEVICE_H
-#define TCTI_DEVICE_H
+#ifndef TSS2_TCTI_DEVICE_H
+#define TSS2_TCTI_DEVICE_H
 
 #include "tss2_tcti.h"
 
@@ -42,4 +42,4 @@ TSS2_RC Tss2_Tcti_Device_Init (
 }
 #endif
 
-#endif /* TCTI_DEVICE_H */
+#endif /* TSS2_TCTI_DEVICE_H */
